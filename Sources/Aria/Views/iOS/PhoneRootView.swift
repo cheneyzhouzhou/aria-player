@@ -82,15 +82,15 @@ struct PhoneRootView: View {
             content
                 .background {
                     if AppearanceSettings.shared.usesGlass {
-                        GlassSurface(shape: RoundedRectangle(cornerRadius: 26, style: .continuous),
+                        GlassSurface(shape: RoundedRectangle(cornerRadius: AppearanceSettings.shared.pageRadius, style: .continuous),
                                      tint: active.surfaceContainer, border: active.outline,
-                                     radius: 26, strong: true)
+                                     radius: AppearanceSettings.shared.pageRadius, strong: true)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: AppearanceSettings.shared.usesGlass ? 26 : 0,
+                .clipShape(RoundedRectangle(cornerRadius: AppearanceSettings.shared.usesGlass ? AppearanceSettings.shared.pageRadius : 0,
                                             style: .continuous))
-                .padding(.horizontal, AppearanceSettings.shared.usesGlass ? 10 : 0)
-                .padding(.top, AppearanceSettings.shared.usesGlass ? 6 : 0)
+                .padding(.horizontal, AppearanceSettings.shared.usesGlass ? AppearanceSettings.shared.pageInset : 0)
+                .padding(.top, AppearanceSettings.shared.usesGlass ? AppearanceSettings.shared.pageTopInset : 0)
                 // The page runs all the way down and the floating bars sit on
                 // top of it. Glass reads as glass because of what passes
                 // *behind* it — covers and rows scrolling under the bars are
@@ -182,7 +182,7 @@ struct PhoneRootView: View {
         .animation(.easeInOut(duration: 0.45), value: active)
         .onChange(of: destination) { _, _ in nav.reset() }
         .onChange(of: tab) { _, _ in nav.reset() }
-        .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 needsRescanOnReturn = true
             } else if phase == .active, needsRescanOnReturn {
@@ -219,12 +219,12 @@ struct PhoneRootView: View {
                 content
                     .background {
                         if AppearanceSettings.shared.usesGlass {
-                            GlassSurface(shape: RoundedRectangle(cornerRadius: 26, style: .continuous),
+                            GlassSurface(shape: RoundedRectangle(cornerRadius: AppearanceSettings.shared.pageRadius, style: .continuous),
                                          tint: active.surfaceContainer, border: active.outline,
-                                         radius: 26, strong: true)
+                                         radius: AppearanceSettings.shared.pageRadius, strong: true)
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: AppearanceSettings.shared.usesGlass ? 26 : 0,
+                    .clipShape(RoundedRectangle(cornerRadius: AppearanceSettings.shared.usesGlass ? AppearanceSettings.shared.pageRadius : 0,
                                                 style: .continuous))
                     .padding(.trailing, 8)
                     .padding(.vertical, 6)

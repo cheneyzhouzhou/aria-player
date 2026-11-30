@@ -281,14 +281,25 @@ struct SettingsView: View {
                             // over the page, and moving this any lower would
                             // leave the slider half hidden on the first screen.
                             if appearance.usesGlass {
-                                row(L("Glass transparency"))
-                                HStack(spacing: 12) {
-                                    Slider(value: $appearance.glassTransparency, in: 0...1)
-                                        .tint(p.primary)
-                                    Text("\(Int(round(appearance.glassTransparency * 100)))%")
-                                        .font(.label(11, .medium))
-                                        .foregroundStyle(p.onSurfaceVariant)
-                                        .frame(width: 38, alignment: .trailing)
+                                if appearance.usesLiquid {
+                                    Toggle(isOn: $appearance.liquidUsesSystem) {
+                                        Text(L("Use system transparency"))
+                                            .font(.body(13.5, .medium))
+                                            .foregroundStyle(p.onSurface)
+                                    }
+                                    .toggleStyle(.switch)
+                                    .tint(p.primary)
+                                }
+                                if !appearance.usesLiquid || !appearance.liquidUsesSystem {
+                                    row(L("Glass transparency"))
+                                    HStack(spacing: 12) {
+                                        Slider(value: $appearance.glassTransparency, in: 0...1)
+                                            .tint(p.primary)
+                                        Text("\(Int(round(appearance.glassTransparency * 100)))%")
+                                            .font(.label(11, .medium))
+                                            .foregroundStyle(p.onSurfaceVariant)
+                                            .frame(width: 38, alignment: .trailing)
+                                    }
                                 }
                             }
                             swatches
@@ -875,7 +886,7 @@ struct SettingsView: View {
     /// Two tap-to-select cards — the appearance module's theme switch.
     private var themePicker: some View {
         HStack(spacing: 12) {
-            ForEach(AppearanceTheme.allCases) { theme in
+            ForEach(AppearanceTheme.offered) { theme in
                 ThemeOptionCard(theme: theme,
                                 isSelected: appearance.theme == theme,
                                 palette: p) {
@@ -964,7 +975,25 @@ struct SettingsView: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 ZStack {
-                    if theme.isGlass {
+                    if theme.isLiquid {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(gradient)
+                            .overlay(
+                                ZStack {
+                                    Circle().fill(.white.opacity(0.34))
+                                        .frame(width: 34, height: 34)
+                                        .offset(x: -12, y: -6)
+                                    Circle().fill(.white.opacity(0.18))
+                                        .frame(width: 26, height: 26)
+                                        .offset(x: 16, y: 10)
+                                }
+                                .blur(radius: 3)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(Color.white.opacity(0.5), lineWidth: 1)
+                            )
+                    } else if theme.isGlass {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(gradient)
                             .overlay(

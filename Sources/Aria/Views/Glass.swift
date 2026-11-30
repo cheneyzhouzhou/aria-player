@@ -13,7 +13,7 @@ import SwiftUI
 ///               field so the result reads as a single cohesive surface, rather
 ///               than the many separate floating cards some players use.
 enum AppearanceTheme: String, CaseIterable, Identifiable {
-    case solid, morandi, glass
+    case solid, morandi, glass, liquid
     var id: String { rawValue }
 
     var title: String {
@@ -21,12 +21,23 @@ enum AppearanceTheme: String, CaseIterable, Identifiable {
         case .solid: return L("Solid")
         case .morandi: return L("Morandi")
         case .glass: return L("Frosted glass")
+        case .liquid: return L("Liquid glass")
         }
     }
     /// Lets the settings picker draw a representative mock for each option.
-    var isGlass: Bool { self == .glass }
+    var isGlass: Bool { self == .glass || self == .liquid }
+    var isLiquid: Bool { self == .liquid }
     /// Flat surfaces painted from a fixed palette rather than a seed.
     var isMorandi: Bool { self == .morandi }
+
+    /// Liquid Glass needs iOS/macOS 26 at runtime.
+    static var isLiquidAvailable: Bool {
+        if #available(iOS 26.0, macOS 26.0, *) { return true }
+        return false
+    }
+    static var offered: [AppearanceTheme] {
+        allCases.filter { $0 != .liquid || isLiquidAvailable }
+    }
 }
 
 /// Light / dark appearance, independent of the system setting.
@@ -64,6 +75,9 @@ final class AppearanceSettings: ObservableObject {
     @Published var theme: AppearanceTheme
     /// B-style vinyl: the artwork is clipped to a circle and spins while the
     /// track plays. Persisted the same way as the other appearance choices.
+    @Published var liquidUsesSystem: Bool {
+        didSet { UserDefaults.standard.set(liquidUsesSystem, forKey: "ariaLiquidUsesSystem") }
+    }
     @Published var vinylRecords: Bool {
         didSet { UserDefaults.standard.set(vinylRecords, forKey: "ariaVinylRecords") }
     }
@@ -85,8 +99,10 @@ final class AppearanceSettings: ObservableObject {
 
     init() {
         let raw = UserDefaults.standard.string(forKey: "ariaAppearanceTheme")
-        theme = AppearanceTheme(rawValue: raw ?? "") ?? .solid
+        let saved = AppearanceTheme(rawValue: raw ?? "") ?? .solid
+        theme = (saved == .liquid && !AppearanceTheme.isLiquidAvailable) ? .glass : saved
         // On by default; an explicit choice still wins over the default.
+        liquidUsesSystem = UserDefaults.standard.object(forKey: "ariaLiquidUsesSystem") as? Bool ?? true
         vinylRecords = UserDefaults.standard.object(forKey: "ariaVinylRecords") as? Bool ?? true
         // Fresh installs ship with Light (打包默认); an explicit choice always
         // wins over the default.
@@ -111,8 +127,9 @@ final class AppearanceSettings: ObservableObject {
 
     /// Persist and publish in one step.
     func set(_ next: AppearanceTheme) {
-        theme = next
-        UserDefaults.standard.set(next.rawValue, forKey: "ariaAppearanceTheme")
+        let resolved = (next == .liquid && !AppearanceTheme.isLiquidAvailable) ? .glass : next
+        theme = resolved
+        UserDefaults.standard.set(resolved.rawValue, forKey: "ariaAppearanceTheme")
     }
 
     func setMode(_ next: AppearanceMode) {
@@ -120,7 +137,11 @@ final class AppearanceSettings: ObservableObject {
         UserDefaults.standard.set(next.rawValue, forKey: "ariaAppearanceMode")
     }
 
-    var usesGlass: Bool { theme == .glass }
+    var usesGlass: Bool { theme.isGlass }
+    var usesLiquid: Bool { theme.isLiquid && AppearanceTheme.isLiquidAvailable }
+    var pageRadius: CGFloat { usesLiquid ? 34 : 26 }
+    var pageInset: CGFloat { usesLiquid ? 14 : 10 }
+    var pageTopInset: CGFloat { usesLiquid ? 10 : 6 }
     var usesMorandi: Bool { theme == .morandi }
 
     /// What the **system** appearance is right now — read from the global
@@ -254,6 +275,38 @@ private struct PlatformBlur: NSViewRepresentable {
 #endif
 
 /// Cross-platform wrapper around the platform blur view.
+/// iOS/macOS 26 Liquid Glass: the system draws the material, the app hands it
+/// a shape and an optional tint from the transparency slider.
+@available(iOS 26.0, macOS 26.0, *)
+struct LiquidGlassSurface<S: Shape>: View {
+    let shape: S
+    let tint: Color
+    var radius: CGFloat = Radius.card
+    var strong: Bool = false
+    var showBorder: Bool = true
+
+    @ObservedObject private var appearance = AppearanceSettings.shared
+
+    private var slider: Double { appearance.glassTransparency }
+
+    private var glass: Glass {
+        let base: Glass = strong ? .clear : .regular
+        guard !appearance.liquidUsesSystem else { return base }
+        return base.tint(tint.opacity(0.24 * (1 - slider)))
+    }
+
+    var body: some View {
+        shape
+            .fill(.clear)
+            .glassEffect(glass, in: shape)
+            .overlay {
+                if showBorder {
+                    shape.stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                }
+            }
+    }
+}
+
 struct BlurEffectView: View {
     var cornerRadius: CGFloat = Radius.card
     var thin: Bool = false
@@ -387,6 +440,19 @@ struct GlassSurface<S: Shape>: View {
     }
 
     var body: some View {
+        if appearance.usesLiquid {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                LiquidGlassSurface(shape: shape, tint: tint, radius: radius,
+                                   strong: strong, showBorder: showBorder)
+            } else {
+                legacyBody
+            }
+        } else {
+            legacyBody
+        }
+    }
+
+    private var legacyBody: some View {
         ZStack {
             // 0% endpoint — a genuinely opaque card. `tint` is the surface
             // role's own solid colour (alpha 1), so the artwork/aurora behind
@@ -593,10 +659,11 @@ struct GlassAurora: View {
         // share of the screen than on a desktop window, so the same hue travel
         // reads far busier: two saturated patches filled half the page. Kept a
         // little looser than the Mac, well short of the old full spread.
-        let spread = 0.42
-        let sat = 0.62
-        let blob = 0.62
-        let veil = 1.05
+        let liquid = AppearanceSettings.shared.usesLiquid
+        let spread = liquid ? 0.16 : 0.42
+        let sat = liquid ? 0.92 : 0.62
+        let blob = liquid ? 1.0 : 0.62
+        let veil = liquid ? 0.12 : 1.05
         #endif
 
         let base1 = Color(hue: wrap(hue - 0.06 * spread), saturation: 0.72 * sat, brightness: dim ? 0.52 : 0.96)

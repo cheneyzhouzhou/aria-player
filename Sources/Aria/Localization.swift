@@ -220,6 +220,8 @@ enum L10n {
         "Locate now playing": "定位正在播放的歌曲",
         "Spinning vinyl cover": "旋转黑胶封面",
         "Sleep timer": "定时停止播放",
+        "Liquid glass": "液态玻璃",
+        "Use system transparency": "跟随系统透明度",
         "Pauses playback after the chosen number of minutes.": "选择分钟数，到时自动暂停播放。",
         "Stops in %@": "剩余 %@",
         "Turn off": "关闭",
