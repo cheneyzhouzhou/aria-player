@@ -21,6 +21,12 @@ final class AudioPlayer: ObservableObject {
     @Published private(set) var duration: Double = 0
     @Published private(set) var queue: [Track] = []
     @Published private(set) var queueIndex: Int = 0
+    /// Sleep timer: stops playback when the deadline passes. The remaining
+    /// seconds are published so the settings row can count down live.
+    @Published private(set) var sleepDeadline: Date?
+    @Published private(set) var sleepRemaining: TimeInterval = 0
+    @Published private(set) var sleepMinutes: Int?
+    private var sleepTimer: Timer?
     @Published var repeatMode: RepeatMode = .off
     @Published var isShuffled = false {
         didSet { rebuildOrder() }
@@ -741,6 +747,37 @@ final class AudioPlayer: ObservableObject {
         armWatchdog()
         #endif
         nowPlaying?.update(for: self)
+    }
+
+    // MARK: - Sleep timer
+
+    /// Starts (or restarts) a countdown that pauses playback at zero.
+    func startSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        let seconds = TimeInterval(minutes * 60)
+        sleepDeadline = Date().addingTimeInterval(seconds)
+        sleepRemaining = seconds
+        sleepMinutes = minutes
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.tickSleepTimer()
+        }
+    }
+
+    func cancelSleepTimer() {
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        sleepDeadline = nil
+        sleepRemaining = 0
+        sleepMinutes = nil
+    }
+
+    private func tickSleepTimer() {
+        guard let deadline = sleepDeadline else { return }
+        let left = deadline.timeIntervalSinceNow
+        sleepRemaining = max(0, left)
+        guard left <= 0 else { return }
+        cancelSleepTimer()
+        pause()
     }
 
     func pause() {

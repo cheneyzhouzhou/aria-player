@@ -194,6 +194,11 @@ struct SettingsView: View {
     /// screen edge and made the cards read wider than every other tab. Pinning
     /// the content to the available width fixes that. `nil` leaves the width
     /// unconstrained, which is what Solid and Morandi have always used.
+    private func sleepCountdownText(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
     private func page(glassWidth: CGFloat?) -> some View {
         ZStack(alignment: .topLeading) {
             if drawsBackdrop { settingsBackdrop }
@@ -213,6 +218,47 @@ struct SettingsView: View {
                         .labelsHidden()
                         .pickerStyle(.segmented)
                         .frame(maxWidth: 280)
+                    }
+                }
+
+                section(L("Sleep timer")) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(L("Pauses playback after the chosen number of minutes."))
+                            .font(.body(11))
+                            .foregroundStyle(p.onSurfaceVariant)
+
+                        // A wrapping grid instead of a horizontal scroller:
+                        // inside the narrower glass card the chips were being
+                        // squeezed until "15" broke onto two lines.
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 60), spacing: 8)],
+                                  alignment: .leading, spacing: 8) {
+                            ForEach([5, 10, 15, 30, 45, 60, 90, 120], id: \.self) { minutes in
+                                FilterChip(title: "\(minutes)",
+                                           isSelected: player.sleepMinutes == minutes,
+                                           palette: p) {
+                                    player.startSleepTimer(minutes: minutes)
+                                }
+                                .fixedSize()
+                            }
+                        }
+
+                        if player.sleepDeadline != nil {
+                            HStack(spacing: 10) {
+                                Text(String(format: L("Stops in %@"),
+                                            sleepCountdownText(player.sleepRemaining)))
+                                    .font(.body(12, .medium))
+                                    .foregroundStyle(p.onSurface)
+                                    .monospacedDigit()
+                                Button {
+                                    player.cancelSleepTimer()
+                                } label: {
+                                    Text(L("Turn off"))
+                                        .font(.label(11.5, .semibold))
+                                        .foregroundStyle(p.primary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                     }
                 }
 
