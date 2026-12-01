@@ -242,7 +242,7 @@ struct PlaylistMosaic: View {
             ZStack {
                 if covers.isEmpty {
                     RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                        .fill(palette.surfaceContainerHigh)
+                        .fill(palette.primary.opacity(0.14))
                         .overlay {
                             Image(systemName: "music.note.list")
                                 .font(.system(size: side * 0.22, weight: .light))

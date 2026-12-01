@@ -210,14 +210,31 @@ struct SettingsView: View {
                     .padding(.top, 40)
                 section(L("Language")) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Picker("", selection: $lang.language) {
+                        // A hand-drawn segmented control: the system one keeps
+                        // a grey track that does not belong to the theme.
+                        HStack(spacing: 4) {
                             ForEach(AppLanguage.allCases) { language in
-                                Text(language.displayName).tag(language)
+                                let selected = lang.language == language
+                                Button {
+                                    lang.language = language
+                                } label: {
+                                    Text(language.displayName)
+                                        .font(.body(13, selected ? .semibold : .regular))
+                                        .foregroundStyle(selected ? p.onPrimaryContainer : p.onSurface)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 9)
+                                        .background {
+                                            Capsule().fill(selected
+                                                           ? p.primaryContainer
+                                                           : p.primary.opacity(0.14))
+                                        }
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
-                        .labelsHidden()
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 280)
+                        .padding(4)
+                        .background(Capsule().fill(p.primary.opacity(0.10)))
+                        .frame(maxWidth: 300)
                     }
                 }
 
@@ -235,7 +252,8 @@ struct SettingsView: View {
                             ForEach([5, 10, 15, 30, 45, 60, 90, 120], id: \.self) { minutes in
                                 FilterChip(title: "\(minutes)",
                                            isSelected: player.sleepMinutes == minutes,
-                                           palette: p) {
+                                           palette: p,
+                                           tint: p.primary.opacity(0.14)) {
                                     player.startSleepTimer(minutes: minutes)
                                 }
                                 .fixedSize()
@@ -885,7 +903,11 @@ struct SettingsView: View {
 
     /// Two tap-to-select cards — the appearance module's theme switch.
     private var themePicker: some View {
-        HStack(spacing: 12) {
+        // Text-only 2×2: four preview cards no longer fit on one row on a
+        // phone, and the mock artwork was crowding the labels out.
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
+                            GridItem(.flexible(), spacing: 12)],
+                  alignment: .leading, spacing: 12) {
             ForEach(AppearanceTheme.offered) { theme in
                 ThemeOptionCard(theme: theme,
                                 isSelected: appearance.theme == theme,
@@ -947,7 +969,7 @@ struct SettingsView: View {
                         .background {
                             Capsule().fill(selected
                                            ? p.primary.opacity(0.22)
-                                           : p.surfaceContainerHigh.opacity(0.65))
+                                           : p.primary.opacity(0.14))
                         }
                         .overlay {
                             Capsule().stroke(selected ? p.primary : p.outline.opacity(0.3),
@@ -964,131 +986,42 @@ struct SettingsView: View {
     /// real frosted mock so the choice is self-explanatory; the solid card shows a
     /// flat swatch. The selected card is outlined in the accent colour.
     private struct ThemeOptionCard: View {
-    let theme: AppearanceTheme
-    let isSelected: Bool
-    let palette: M3Palette
-    let action: () -> Void
+        let theme: AppearanceTheme
+        let isSelected: Bool
+        let palette: M3Palette
+        let action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                ZStack {
-                    if theme.isLiquid {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(gradient)
-                            .overlay(
-                                ZStack {
-                                    Circle().fill(.white.opacity(0.34))
-                                        .frame(width: 34, height: 34)
-                                        .offset(x: -12, y: -6)
-                                    Circle().fill(.white.opacity(0.18))
-                                        .frame(width: 26, height: 26)
-                                        .offset(x: 16, y: 10)
-                                }
-                                .blur(radius: 3)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.white.opacity(0.5), lineWidth: 1)
-                            )
-                    } else if theme.isGlass {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(gradient)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(.white.opacity(scheme == .dark ? 0.14 : 0.28))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.white.opacity(0.45), lineWidth: 1)
-                            )
-                    } else if theme.isMorandi {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(morandiSwatch)
-                    } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(flat)
-                    }
-
-                    // Mock content lines so the two previews read as "a panel".
-                    // In the glass theme these are allowed to shorten: three
-                    // cards sit side by side, and a hard 56pt line made each
-                    // card refuse to shrink below ~104pt, so the row overflowed
-                    // the page and pushed it wider than the frosted panel.
-                    // Solid and Morandi keep the fixed line, untouched.
-                    VStack(alignment: .leading, spacing: 5) {
-                        mockLine(opacity: 0.55, width: 56)
-                        mockLine(opacity: 0.32, width: 36)
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                }
-                .frame(height: 72)
-                // The tick sits on the preview instead of beside the name:
-                // three cards share ~87pt each, and an inline icon left only
-                // ~43pt for the title — enough to break "Frosted glass" into
-                // one letter per line. On the artwork it costs no width.
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isSelected ? Color.white : Color.white.opacity(0.55))
-                        .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-                        .padding(7)
-                }
-
+        var body: some View {
+            Button(action: action) {
                 Text(theme.title)
-                    .font(.body(12.5, .semibold))
-                    .foregroundStyle(palette.onSurface)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.body(13.5, .medium))
+                    .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurface)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background {
+                        Capsule().fill(isSelected ? palette.primaryContainer
+                                                  : palette.primary.opacity(0.14))
+                    }
+                    .overlay {
+                        Capsule().strokeBorder(
+                            isSelected ? palette.primary.opacity(0.55)
+                                       : palette.primary.opacity(0.30),
+                            lineWidth: 1)
+                    }
+                    .overlay(alignment: .trailing) {
+                        if isSelected {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(palette.onPrimaryContainer)
+                                .padding(.trailing, 14)
+                        }
+                    }
             }
-            .padding(12)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .fill(isSelected ? palette.primary.opacity(0.14) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                    .stroke(isSelected ? palette.primary : palette.outline.opacity(0.3),
-                            lineWidth: isSelected ? 2 : 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func mockLine(opacity: Double, width: CGFloat) -> some View {
-        let line = Capsule().fill(Color.white.opacity(opacity))
-        return Group {
-            if AppearanceSettings.shared.usesGlass {
-                line.frame(maxWidth: width, maxHeight: 7)
-            } else {
-                line.frame(width: width, height: 7)
-            }
+            .buttonStyle(.plain)
+            .animation(.snappy(duration: 0.18), value: isSelected)
         }
     }
 
-    private var gradient: LinearGradient {
-        LinearGradient(colors: [
-            Color(hue: 0.60, saturation: 0.55, brightness: scheme == .dark ? 0.45 : 0.85),
-            Color(hue: 0.75, saturation: 0.50, brightness: scheme == .dark ? 0.30 : 0.70)
-        ], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-
-    private var flat: Color {
-        Color(hue: 0.62, saturation: 0.22, brightness: scheme == .dark ? 0.30 : 0.95)
-    }
-
-    /// The Morandi preview: the theme's default dusty sage accent on a greige
-    /// panel — what the theme actually lands on.
-    private var morandiSwatch: Color {
-        Color(hue: 0.28, saturation: 0.13, brightness: scheme == .dark ? 0.52 : 0.80)
-    }
-}
 
     /// Shortens a folder path for display: the app container becomes "~", and
     /// an iCloud Drive folder loses the long provider prefix.

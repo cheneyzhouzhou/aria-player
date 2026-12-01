@@ -182,7 +182,7 @@ struct PhoneRootView: View {
         .animation(.easeInOut(duration: 0.45), value: active)
         .onChange(of: destination) { _, _ in nav.reset() }
         .onChange(of: tab) { _, _ in nav.reset() }
-                .onChange(of: scenePhase) { _, phase in
+                                                        .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 needsRescanOnReturn = true
             } else if phase == .active, needsRescanOnReturn {
@@ -661,7 +661,7 @@ struct PhoneMiniPlayer: View {
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(palette.onPrimary)
                         .frame(width: 38, height: 38)
-                        .background(Circle().fill(palette.primary))
+                        .controlSurface(Circle(), tint: palette.primary, tintOpacity: 0.75)
                 }
                 .buttonStyle(.plain)
 
@@ -670,7 +670,8 @@ struct PhoneMiniPlayer: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(palette.onSurface)
                         .frame(width: 38, height: 38)
-                        .background(Circle().fill(palette.surfaceContainerHigh))
+                        .controlSurface(Circle(), tint: palette.surfaceContainerHigh,
+                                        tintOpacity: 0.25)
                 }
                 .buttonStyle(.plain)
             }
@@ -1080,7 +1081,7 @@ struct PhoneNowPlayingView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(stageOnAccentSoft)
                         .frame(width: 58, height: 40)
-                        .background(Capsule().fill(stageAccentSoft))
+                        .controlSurface(Capsule(), tint: stageAccentSoft, tintOpacity: 0.22)
                 }
                 .buttonStyle(.plain)
 
@@ -1089,9 +1090,9 @@ struct PhoneNowPlayingView: View {
                         .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(coverAccentOn)
                         .frame(width: 64, height: 44)
-                        .background(RoundedRectangle(cornerRadius: player.isPlaying ? 16 : 22,
-                                                     style: .continuous)
-                            .fill(coverAccent))
+                        .controlSurface(RoundedRectangle(cornerRadius: player.isPlaying ? 16 : 22,
+                                                         style: .continuous),
+                                        tint: coverAccent, tintOpacity: 0.70)
                 }
                 .buttonStyle(.plain)
                 .animation(.spring(response: 0.32, dampingFraction: 0.7), value: player.isPlaying)
@@ -1101,7 +1102,7 @@ struct PhoneNowPlayingView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(stageOnAccentSoft)
                         .frame(width: 58, height: 40)
-                        .background(Capsule().fill(stageAccentSoft))
+                        .controlSurface(Capsule(), tint: stageAccentSoft, tintOpacity: 0.22)
                 }
                 .buttonStyle(.plain)
 
@@ -1322,8 +1323,8 @@ struct PhoneNowPlayingView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(stageOnAccentSoft)
                     .frame(width: 84, height: 60)
-                    .background(RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .fill(stageAccentSoft))
+                    .controlSurface(RoundedRectangle(cornerRadius: 30, style: .continuous),
+                                    tint: stageAccentSoft, tintOpacity: 0.22)
             }
             .buttonStyle(.plain)
 
@@ -1332,9 +1333,9 @@ struct PhoneNowPlayingView: View {
                     .font(.system(size: 24, weight: .bold))
                     .foregroundStyle(coverAccentOn)
                     .frame(width: 96, height: 70)
-                    .background(RoundedRectangle(cornerRadius: player.isPlaying ? 24 : 35,
-                                                 style: .continuous)
-                        .fill(coverAccent))
+                    .controlSurface(RoundedRectangle(cornerRadius: player.isPlaying ? 24 : 35,
+                                                     style: .continuous),
+                                    tint: coverAccent, tintOpacity: 0.70)
             }
             .buttonStyle(.plain)
             .animation(.spring(response: 0.32, dampingFraction: 0.7), value: player.isPlaying)
@@ -1344,8 +1345,8 @@ struct PhoneNowPlayingView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(stageOnAccentSoft)
                     .frame(width: 84, height: 60)
-                    .background(RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .fill(stageAccentSoft))
+                    .controlSurface(RoundedRectangle(cornerRadius: 30, style: .continuous),
+                                    tint: stageAccentSoft, tintOpacity: 0.22)
             }
             .buttonStyle(.plain)
         }

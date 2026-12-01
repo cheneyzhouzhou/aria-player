@@ -32,7 +32,7 @@ struct PillButtonStyle: ButtonStyle {
     private var foreground: Color {
         switch kind {
         case .filled: return palette.onPrimary
-        case .tonal: return palette.onPrimaryContainer
+        case .tonal: return palette.primary
         case .text: return palette.primary
         }
     }
@@ -41,7 +41,10 @@ struct PillButtonStyle: ButtonStyle {
     private var background: some View {
         switch kind {
         case .filled: palette.primary
-        case .tonal: palette.primaryContainer
+        // A tint of the theme's own primary: `primaryContainer` reads as a
+        // near-white grey on tinted glass backgrounds, which made every
+        // secondary button look unthemed.
+        case .tonal: palette.primary.opacity(0.26)
         case .text: Color.clear
         }
     }
@@ -82,6 +85,10 @@ struct FilterChip: View {
     let title: String
     let isSelected: Bool
     let palette: M3Palette
+    /// Optional theme-tinted fill for unselected chips. Library filters keep
+    /// the neutral surface; settings chips pass a tinted container so they
+    /// belong to the current theme instead of reading as grey.
+    var tint: Color? = nil
     let action: () -> Void
 
     @State private var isHovering = false
@@ -96,7 +103,8 @@ struct FilterChip: View {
                 .background {
                     Capsule()
                         .fill(isSelected ? palette.primaryContainer
-                                         : (isHovering ? palette.surfaceContainerHigh : palette.surfaceContainer))
+                                         : (tint ?? (isHovering ? palette.surfaceContainerHigh
+                                                                : palette.surfaceContainer)))
                 }
                 .overlay {
                     if !isSelected {
@@ -199,7 +207,7 @@ struct SearchPill: View {
         // height, so padding alone let the capsule grow well past its old size.
         .frame(height: 37)
         .frame(width: width)
-        .background(Capsule().fill(palette.surfaceContainer))
+        .background(Capsule().fill(palette.primary.opacity(0.12)))
     }
 }
 

@@ -284,6 +284,7 @@ struct LiquidGlassSurface<S: Shape>: View {
     var radius: CGFloat = Radius.card
     var strong: Bool = false
     var showBorder: Bool = true
+    var popup: Bool = false
 
     @ObservedObject private var appearance = AppearanceSettings.shared
 
@@ -292,7 +293,7 @@ struct LiquidGlassSurface<S: Shape>: View {
     private var glass: Glass {
         let base: Glass = strong ? .clear : .regular
         guard !appearance.liquidUsesSystem else { return base }
-        return base.tint(tint.opacity(0.24 * (1 - slider)))
+        return base.tint(tint.opacity((popup ? 0.16 : 0.24) * (1 - slider)))
     }
 
     var body: some View {
@@ -443,7 +444,8 @@ struct GlassSurface<S: Shape>: View {
         if appearance.usesLiquid {
             if #available(iOS 26.0, macOS 26.0, *) {
                 LiquidGlassSurface(shape: shape, tint: tint, radius: radius,
-                                   strong: strong, showBorder: showBorder)
+                                   strong: strong, showBorder: showBorder,
+                                   popup: popup)
             } else {
                 legacyBody
             }
@@ -661,9 +663,9 @@ struct GlassAurora: View {
         // little looser than the Mac, well short of the old full spread.
         let liquid = AppearanceSettings.shared.usesLiquid
         let spread = liquid ? 0.16 : 0.42
-        let sat = liquid ? 0.92 : 0.62
-        let blob = liquid ? 1.0 : 0.62
-        let veil = liquid ? 0.12 : 1.05
+        let sat = liquid ? 0.36 : 0.62
+        let blob = liquid ? 0.78 : 0.62
+        let veil = liquid ? 0.34 : 1.05
         #endif
 
         let base1 = Color(hue: wrap(hue - 0.06 * spread), saturation: 0.72 * sat, brightness: dim ? 0.52 : 0.96)
@@ -697,6 +699,26 @@ struct GlassAurora: View {
                                         .white.opacity(min(0.85, 0.30 * veil))],
                                startPoint: .top, endPoint: .bottom)
             }
+        }
+    }
+}
+
+
+extension View {
+    /// Player chrome: real system glass in the liquid theme, the plain tinted
+    /// fill everywhere else.
+    @ViewBuilder
+    func controlSurface<S: Shape>(_ shape: S, tint: Color,
+                                  tintOpacity: Double = 0.30) -> some View {
+        if AppearanceSettings.shared.usesLiquid {
+            if #available(iOS 26.0, macOS 26.0, *) {
+                self.glassEffect(.regular.tint(tint.opacity(tintOpacity)).interactive(),
+                                 in: shape)
+            } else {
+                self.background(shape.fill(tint))
+            }
+        } else {
+            self.background(shape.fill(tint))
         }
     }
 }

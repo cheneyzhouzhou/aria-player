@@ -80,7 +80,7 @@ struct ConfirmDialog: View {
                 GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
                              tint: palette.surfaceContainer,
                              border: palette.outline,
-                             radius: 22, popup: true)
+                             radius: AppearanceSettings.shared.usesLiquid ? 28 : 22, popup: true)
             }
             .shadow(color: .black.opacity(0.28), radius: 26, y: 12)
         }
