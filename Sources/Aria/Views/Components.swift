@@ -12,7 +12,7 @@ struct PillButtonStyle: ButtonStyle {
     var padding: EdgeInsets = EdgeInsets(top: 11, leading: 22, bottom: 11, trailing: 22)
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(.label(size, .semibold))
             // A pill is sized by its own text; letting the label compress turns
             // "Shuffle" into one letter per line when the row runs out of
@@ -22,11 +22,30 @@ struct PillButtonStyle: ButtonStyle {
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(foreground)
             .padding(padding)
-            .background(background)
-            .clipShape(Capsule())
-            .opacity(configuration.isPressed ? 0.82 : 1)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.snappy(duration: 0.16), value: configuration.isPressed)
+
+        Group {
+            if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+                label
+                    .glassEffect(.clear.tint(glassTint).interactive(), in: Capsule())
+                    .glassRim(Capsule())
+                    .contentShape(Capsule())
+            } else {
+                label
+                    .background(background)
+                    .clipShape(Capsule())
+            }
+        }
+        .opacity(configuration.isPressed ? 0.82 : 1)
+        .scaleEffect(configuration.isPressed ? 0.97 : 1)
+        .animation(.snappy(duration: 0.16), value: configuration.isPressed)
+    }
+
+    private var glassTint: Color {
+        switch kind {
+        case .filled: return palette.primary.opacity(0.80)
+        case .tonal: return palette.primary.opacity(0.26)
+        case .text: return palette.primary.opacity(0.10)
+        }
     }
 
     private var foreground: Color {
@@ -64,12 +83,26 @@ struct IconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: system)
-                .font(.system(size: glyph, weight: .semibold))
-                .foregroundStyle(foreground)
-                .frame(width: size, height: size)
-                .background(fill)
-                .clipShape(RoundedRectangle(cornerRadius: radius ?? size / 2, style: .continuous))
+            Group {
+                if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+                    Image(systemName: system)
+                        .font(.system(size: glyph, weight: .semibold))
+                        .foregroundStyle(foreground)
+                        .frame(width: size, height: size)
+                        .glassEffect(.clear.tint(fill.opacity(0.45)).interactive(),
+                                     in: RoundedRectangle(cornerRadius: radius ?? size / 2,
+                                                          style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: radius ?? size / 2,
+                                                       style: .continuous))
+                } else {
+                    Image(systemName: system)
+                        .font(.system(size: glyph, weight: .semibold))
+                        .foregroundStyle(foreground)
+                        .frame(width: size, height: size)
+                        .background(fill)
+                        .clipShape(RoundedRectangle(cornerRadius: radius ?? size / 2, style: .continuous))
+                }
+            }
         }
         .buttonStyle(.plain)
         .brightness(isHovering ? 0.06 : 0)
@@ -85,9 +118,7 @@ struct FilterChip: View {
     let title: String
     let isSelected: Bool
     let palette: M3Palette
-    /// Optional theme-tinted fill for unselected chips. Library filters keep
-    /// the neutral surface; settings chips pass a tinted container so they
-    /// belong to the current theme instead of reading as grey.
+    /// Optional theme-tinted fill for unselected chips.
     var tint: Color? = nil
     let action: () -> Void
 
@@ -95,11 +126,32 @@ struct FilterChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.label(13, .semibold))
-                .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurfaceVariant)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 9)
+            content
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+        .animation(.snappy(duration: 0.18), value: isSelected)
+        .animation(.easeOut(duration: 0.14), value: isHovering)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        let label = Text(title)
+            .font(.label(13, .semibold))
+            .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurfaceVariant)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 9)
+
+        if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+            label
+                .glassEffect(isSelected
+                             ? .clear.tint(palette.primary.opacity(0.35)).interactive()
+                             : .clear.tint(tint ?? palette.surfaceContainer.opacity(0.20)).interactive(),
+                             in: Capsule())
+                .glassRim(Capsule())
+                .contentShape(Capsule())
+        } else {
+            label
                 .background {
                     Capsule()
                         .fill(isSelected ? palette.primaryContainer
@@ -112,10 +164,6 @@ struct FilterChip: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
-        .animation(.snappy(duration: 0.18), value: isSelected)
-        .animation(.easeOut(duration: 0.14), value: isHovering)
     }
 }
 
@@ -133,32 +181,51 @@ struct RailItem: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: system)
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurfaceVariant)
-                    .frame(width: 54, height: 32)
-                    .background {
-                        Capsule()
-                            .fill(isSelected ? palette.primaryContainer
-                                             : (isHovering ? palette.surfaceContainerHigh : .clear))
-                    }
-                Text(title)
-                    .font(.label(10.5, isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? palette.onSurface : palette.onSurfaceVariant)
-            }
-            // Plain buttons only answer clicks on their drawn pixels, so the
-            // label under the icon — thin glyphs plus the gap around them —
-            // was nearly unhittable. One rectangular content shape over the
-            // whole item makes the icon, the gap and the title one target.
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            itemBody
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .animation(.snappy(duration: 0.2), value: isSelected)
         .animation(.easeOut(duration: 0.14), value: isHovering)
+    }
+
+    @ViewBuilder
+    private var itemBody: some View {
+        let content = VStack(spacing: 5) {
+            Image(systemName: system)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurfaceVariant)
+                .frame(width: 54, height: 30)
+            Text(title)
+                .font(.label(10.5, isSelected ? .semibold : .medium))
+                .foregroundStyle(isSelected ? palette.onSurface : palette.onSurfaceVariant)
+        }
+        // A fixed, narrower width: `maxWidth: .infinity` made the glass pill
+        // run edge to edge inside the rail.
+        .frame(width: 66)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+
+        // The glass covers the icon *and* its label, like the phone's tab bar.
+        if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+            content
+                .glassEffect(isSelected
+                             ? .clear.tint(palette.primary.opacity(0.26)).interactive()
+                             : .identity,
+                             in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        } else {
+            content
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(palette.primaryContainer)
+                    } else if isHovering {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(palette.surfaceContainerHigh)
+                    }
+                }
+        }
     }
 }
 

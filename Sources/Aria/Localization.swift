@@ -104,8 +104,6 @@ enum L10n {
         // Settings — appearance / theme
         "Theme": "主题",
         "Solid": "纯色",
-        "Morandi": "莫兰迪",
-        "Pick one of the muted Morandi accents. The player still takes its colour from the artwork.": "从莫兰迪灰调主色中选择一种，播放页仍取自专辑封面。",
         "Frosted glass": "毛玻璃",
         "Light / dark": "深浅模式",
         "System": "跟随系统",

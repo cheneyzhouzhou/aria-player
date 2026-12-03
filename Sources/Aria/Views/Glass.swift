@@ -6,20 +6,17 @@ import SwiftUI
 ///
 /// - `solid`   — the original Material-style flat colour, tinted from the
 ///               library hue.
-/// - `morandi` — the same flat surfaces, but painted from one fixed, dusty
-///               palette instead of the artwork/library hue.
 /// - `glass`   — raised panels become frosted, themed glass that blurs whatever
 ///               sits behind them. The whole window shares one soft gradient
 ///               field so the result reads as a single cohesive surface, rather
 ///               than the many separate floating cards some players use.
 enum AppearanceTheme: String, CaseIterable, Identifiable {
-    case solid, morandi, glass, liquid
+    case solid, glass, liquid
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .solid: return L("Solid")
-        case .morandi: return L("Morandi")
         case .glass: return L("Frosted glass")
         case .liquid: return L("Liquid glass")
         }
@@ -27,9 +24,6 @@ enum AppearanceTheme: String, CaseIterable, Identifiable {
     /// Lets the settings picker draw a representative mock for each option.
     var isGlass: Bool { self == .glass || self == .liquid }
     var isLiquid: Bool { self == .liquid }
-    /// Flat surfaces painted from a fixed palette rather than a seed.
-    var isMorandi: Bool { self == .morandi }
-
     /// Liquid Glass needs iOS/macOS 26 at runtime.
     static var isLiquidAvailable: Bool {
         if #available(iOS 26.0, macOS 26.0, *) { return true }
@@ -83,11 +77,6 @@ final class AppearanceSettings: ObservableObject {
     }
     /// Light / dark / follow-system, applied app-wide via `preferredColorScheme`.
     @Published var mode: AppearanceMode
-    /// The Morandi theme's accent hue (the dusty presets in Settings pick from
-    /// these); persisted so the palette survives relaunches.
-    @Published var morandiHue: Double {
-        didSet { UserDefaults.standard.set(morandiHue, forKey: "ariaMorandiHue") }
-    }
     /// How see-through the frosted theme's panels are: 0 = densest frost,
     /// 0.5 = the original look, 1 = most transparent. Persisted in didSet —
     /// the settings Slider binds straight to this property (v102 lesson).
@@ -113,7 +102,6 @@ final class AppearanceSettings: ObservableObject {
         } else {
             mode = AppearanceMode(rawValue: rawMode ?? "") ?? .light
         }
-        morandiHue = UserDefaults.standard.object(forKey: "ariaMorandiHue") as? Double ?? 0.28
         let savedGlass = UserDefaults.standard.object(forKey: "ariaGlassTransparency") as? Double
         glassTransparency = min(max(savedGlass ?? 0.5, 0), 1)
         #if os(macOS)
@@ -142,7 +130,6 @@ final class AppearanceSettings: ObservableObject {
     var pageRadius: CGFloat { usesLiquid ? 34 : 26 }
     var pageInset: CGFloat { usesLiquid ? 14 : 10 }
     var pageTopInset: CGFloat { usesLiquid ? 10 : 6 }
-    var usesMorandi: Bool { theme == .morandi }
 
     /// What the **system** appearance is right now — read from the global
     /// `AppleInterfaceStyle` default rather than the app's own resolved
@@ -198,14 +185,12 @@ struct AppearanceGate<Content: View>: View {
 
 /// The palette a window paints with, given the chosen theme.
 ///
-/// Only the Morandi theme overrides the seed — everything else keeps taking its
-/// colour from the library hue (or the artwork, on the player). The full-screen
+/// The palette a window paints with. Every surviving theme takes its colour
+/// from the library hue (or the artwork, on the player). The full-screen
 /// player deliberately does not go through here: it always keeps its
 /// artwork-derived palette, and only its popups follow the theme.
 func themePalette(seed: PaletteSeed, isDark: Bool, vivid: Bool = false) -> M3Palette {
-    AppearanceSettings.shared.usesMorandi
-        ? .morandi(hue: AppearanceSettings.shared.morandiHue, isDark: isDark, vivid: vivid)
-        : M3Palette(seed: seed, isDark: isDark, vivid: vivid)
+    M3Palette(seed: seed, isDark: isDark, vivid: vivid)
 }
 
 // MARK: - Frosted blur
@@ -287,11 +272,18 @@ struct LiquidGlassSurface<S: Shape>: View {
     var popup: Bool = false
 
     @ObservedObject private var appearance = AppearanceSettings.shared
+    @Environment(\.colorScheme) private var scheme
 
     private var slider: Double { appearance.glassTransparency }
 
     private var glass: Glass {
-        let base: Glass = strong ? .clear : .regular
+        #if os(macOS)
+        // Dark mode takes the blurring variant so panels lift off the black
+        // field instead of vanishing into it.
+        let base: Glass = scheme == .dark ? .regular : .clear
+        #else
+        let base: Glass = (scheme == .dark || !(strong || popup)) ? .regular : .clear
+        #endif
         guard !appearance.liquidUsesSystem else { return base }
         return base.tint(tint.opacity((popup ? 0.16 : 0.24) * (1 - slider)))
     }
@@ -300,9 +292,18 @@ struct LiquidGlassSurface<S: Shape>: View {
         shape
             .fill(.clear)
             .glassEffect(glass, in: shape)
+            // Light mode glass renders as a bright white slab; a whisper of
+            // shadow takes the glare off without muddying the tint.
+            .overlay {
+                // Light: take the glare off. Dark: lift the panel a touch so
+                // it separates from the near-black field.
+                shape.fill(scheme == .light ? Color.black.opacity(0.045)
+                                            : Color.white.opacity(0.035))
+                    .allowsHitTesting(false)
+            }
             .overlay {
                 if showBorder {
-                    shape.stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                    shape.stroke(Color.white.opacity(0.12), lineWidth: 0.8)
                 }
             }
     }
@@ -561,7 +562,7 @@ func AppBackground(_ palette: M3Palette) -> some View {
     }
 }
 
-/// Solid / Morandi popup background: a soft wash of the theme's own container
+/// Solid popup background: a soft wash of the theme's own container
 /// colour over the surface. Without it the panel is a near-fixed white (light)
 /// or black (dark) slab that does not read as part of the chosen theme.
 func popupPanelFill(_ palette: M3Palette) -> some View {
@@ -574,19 +575,9 @@ func popupPanelFill(_ palette: M3Palette) -> some View {
 /// The palette the player's popups (EQ, audio chain, queue) paint with.
 ///
 /// Every theme follows the resolved appearance: light panels with dark labels
-/// in light mode, dark panels with light labels in dark mode. Solid / Morandi
-/// used to be forced dark, which made a light-themed app show dark green slabs
-/// with loud accents. Morandi now uses the same quiet register as the window.
+/// in light mode, dark panels with light labels in dark mode.
 func playerOverlayPalette(_ palette: M3Palette) -> M3Palette {
     let dark = popupsUseDarkPalette
-    // Morandi takes the same fixed palette as the rest of the window, in its
-    // dark register, so the popups belong to the theme even though the stage
-    // behind them keeps its artwork colour.
-    if AppearanceSettings.shared.usesMorandi {
-        // Same dusty ladder as `themePalette` — no `vivid`, no boosted chroma.
-        return .morandi(hue: AppearanceSettings.shared.morandiHue,
-                        isDark: dark)
-    }
     let seed = PaletteSeed(hue: palette.seed.hue,
                            chroma: min(palette.seed.chroma, 0.18))
     return M3Palette(seed: seed, isDark: dark, vivid: false)
@@ -651,6 +642,7 @@ struct GlassAurora: View {
         // blobs used to sit up to 0.6 of the wheel away from the album's own
         // hue. Tighten the palette there — the drift is unchanged, only the
         // distance it travels.
+        let liquidTheme = AppearanceSettings.shared.usesLiquid
         #if os(macOS)
         let spread = 0.15   // hue offsets
         let sat = 0.62      // saturation
@@ -661,18 +653,30 @@ struct GlassAurora: View {
         // share of the screen than on a desktop window, so the same hue travel
         // reads far busier: two saturated patches filled half the page. Kept a
         // little looser than the Mac, well short of the old full spread.
-        let liquid = AppearanceSettings.shared.usesLiquid
+        let liquid = liquidTheme
         let spread = liquid ? 0.16 : 0.42
         let sat = liquid ? 0.36 : 0.62
         let blob = liquid ? 0.78 : 0.62
         let veil = liquid ? 0.34 : 1.05
         #endif
 
-        let base1 = Color(hue: wrap(hue - 0.06 * spread), saturation: 0.72 * sat, brightness: dim ? 0.52 : 0.96)
-        let base2 = Color(hue: wrap(hue + 0.08 * spread), saturation: 0.74 * sat, brightness: dim ? 0.44 : 0.92)
-        let base3 = Color(hue: wrap(hue + 0.22 * spread), saturation: 0.60 * sat, brightness: dim ? 0.34 : 0.88)
-        let blobWarm = Color(hue: wrap(hue + 0.62 * spread), saturation: 0.60 * sat, brightness: dim ? 0.40 : 0.92)
-        let blobCool = Color(hue: wrap(hue - 0.42 * spread), saturation: 0.55 * sat, brightness: dim ? 0.30 : 0.90)
+        // Dark mode keeps more of the hue and less grey: dimming alone made
+        // the field look like muddy concrete.
+        let darkSat: Double = liquidTheme ? 1.6 : 1.0
+        let darkDim: Double = liquidTheme ? 1.0 : 0.75
+        let s1 = dim ? 0.72 * sat * darkSat : 0.72 * sat
+        let s2 = dim ? 0.74 * sat * darkSat : 0.74 * sat
+        let s3 = dim ? 0.60 * sat * darkSat : 0.60 * sat
+        let base1 = Color(hue: wrap(hue - 0.06 * spread), saturation: s1,
+                          brightness: dim ? 0.34 * darkDim : 0.96)
+        let base2 = Color(hue: wrap(hue + 0.08 * spread), saturation: s2,
+                          brightness: dim ? 0.28 * darkDim : 0.92)
+        let base3 = Color(hue: wrap(hue + 0.22 * spread), saturation: s3,
+                          brightness: dim ? 0.22 * darkDim : 0.88)
+        let blobWarm = Color(hue: wrap(hue + 0.62 * spread), saturation: dim ? 0.55 * sat * darkSat : 0.60 * sat,
+                             brightness: dim ? 0.34 * darkDim : 0.92)
+        let blobCool = Color(hue: wrap(hue - 0.42 * spread), saturation: dim ? 0.50 * sat * darkSat : 0.55 * sat,
+                             brightness: dim ? 0.26 * darkDim : 0.90)
 
         return ZStack {
             LinearGradient(colors: [base1, base2, base3],
@@ -712,13 +716,70 @@ extension View {
                                   tintOpacity: Double = 0.30) -> some View {
         if AppearanceSettings.shared.usesLiquid {
             if #available(iOS 26.0, macOS 26.0, *) {
-                self.glassEffect(.regular.tint(tint.opacity(tintOpacity)).interactive(),
+                let base: Glass = tintOpacity > 0.5 ? .regular : .clear
+                self.glassEffect(base.tint(tint.opacity(tintOpacity)).interactive(),
                                  in: shape)
+                    .contentShape(shape)
             } else {
                 self.background(shape.fill(tint))
             }
         } else {
             self.background(shape.fill(tint))
         }
+    }
+}
+
+
+/// Chrome bars (tab bar, sidebar rail) want the *blurring* liquid material,
+/// not the clear sheet used for pages: Apple Music's bars frost the content
+/// that scrolls under them.
+struct BarGlass<S: Shape>: View {
+    let shape: S
+    let tint: Color
+
+    @ObservedObject private var appearance = AppearanceSettings.shared
+
+    var body: some View {
+        if appearance.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+            shape
+                .fill(.clear)
+                .glassEffect(.regular.tint(tint.opacity(0.12)).interactive(), in: shape)
+                .overlay {
+                    shape.stroke(Color.white.opacity(0.30), lineWidth: 1)
+                }
+        } else if appearance.usesGlass {
+            GlassSurface(shape: shape, tint: tint, border: .clear,
+                         radius: 22, strong: true)
+        } else {
+            shape.fill(tint)
+        }
+    }
+}
+
+
+/// Light-mode rims are dialled right down: a 0.65 white edge on every chip
+/// made the settings page glare.
+private struct GlassRim<S: Shape>: ViewModifier {
+    let shape: S
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let top = scheme == .dark ? 0.55 : 0.28
+        let bottom = scheme == .dark ? 0.12 : 0.05
+        content.overlay {
+            shape.stroke(
+                LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1)
+            .allowsHitTesting(false)
+        }
+    }
+}
+
+extension View {
+    /// A lit rim for small glass buttons. `.clear` alone can vanish on a pale
+    /// page; this edge is what makes the button read as a piece of glass.
+    func glassRim<S: Shape>(_ shape: S) -> some View {
+        modifier(GlassRim(shape: shape))
     }
 }

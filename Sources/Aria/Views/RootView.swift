@@ -136,11 +136,9 @@ struct RootView: View {
                 .zIndex(20)
 
             if player.current != nil {
-                // The floating bar sits on the themed window, so in Morandi it
-                // takes the theme palette instead of the artwork's — otherwise
-                // a vivid slab floats on a greige page. The full-screen stage
-                // keeps its artwork colour either way.
-                MiniPlayer(palette: AppearanceSettings.shared.usesMorandi ? active : nowPlayingPalette) {
+                // The floating bar takes the artwork palette so it belongs to the track
+                // on screen. The full-screen stage keeps its artwork colour too.
+                MiniPlayer(palette: nowPlayingPalette) {
                     withAnimation(.easeOut(duration: 0.26)) {
                         showNowPlaying = true
                     }
@@ -195,9 +193,8 @@ struct RootView: View {
         .frame(width: 92)
         .background {
             if AppearanceSettings.shared.usesGlass {
-                GlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
-                             tint: active.surfaceContainer, border: active.outline,
-                             radius: 22, strong: true)
+                BarGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous),
+                         tint: active.surfaceContainer)
             } else {
                 active.surface
             }

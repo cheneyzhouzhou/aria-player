@@ -110,7 +110,7 @@ struct PhoneRootView: View {
 
             VStack(spacing: 10) {
                 if player.current != nil {
-                    PhoneMiniPlayer(palette: AppearanceSettings.shared.usesMorandi ? active : nowPlayingPalette) {
+                    PhoneMiniPlayer(palette: nowPlayingPalette) {
                         showNowPlaying = true
                     }
                     // Crossfade the tint instead of snapping to it: a palette
@@ -182,7 +182,7 @@ struct PhoneRootView: View {
         .animation(.easeInOut(duration: 0.45), value: active)
         .onChange(of: destination) { _, _ in nav.reset() }
         .onChange(of: tab) { _, _ in nav.reset() }
-                                                        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 needsRescanOnReturn = true
             } else if phase == .active, needsRescanOnReturn {
@@ -233,7 +233,7 @@ struct PhoneRootView: View {
             }
 
             if player.current != nil {
-                PhoneMiniPlayer(palette: AppearanceSettings.shared.usesMorandi ? active : nowPlayingPalette) {
+                PhoneMiniPlayer(palette: nowPlayingPalette) {
                     showNowPlaying = true
                 }
                 .animation(.easeInOut(duration: 0.30), value: nowPlayingSeed)
@@ -265,7 +265,7 @@ struct PhoneRootView: View {
                 // arc, so its left margin read as a few points while the side
                 // inset was 18 — the button looked jammed into the curve. This
                 // lifts it to the same distance as the side inset. Solid and
-                // Morandi have no card, so they keep the original spacing.
+                // no card, so they keep the original spacing.
                 .padding(.top, AppearanceSettings.shared.usesGlass ? 20 : 0)
                 .padding(.bottom, 2)
 
@@ -339,7 +339,7 @@ struct PhoneRootView: View {
             // without this the title's cap-height lands ~14pt from the
             // panel's top edge — visibly tighter than the Search and
             // Settings pages, which both use 40pt. Only the glass theme
-            // needs it; Solid and Morandi are unchanged.
+            // needs it; Solid is unchanged.
             .padding(.top, AppearanceSettings.shared.usesGlass ? 22 : 0)
             .padding(.horizontal, 22)
             .padding(.bottom, 14)
@@ -537,7 +537,8 @@ struct PhoneNavRail: View {
                             .frame(width: 52, height: 44)
                             .background {
                                 Capsule().fill(destination == item
-                                               ? palette.primaryContainer : .clear)
+                                               ? palette.primary.opacity(appearance.usesLiquid ? 0.26 : 1)
+                                               : .clear)
                             }
                         Text(item.title)
                             .font(.label(9.5, destination == item ? .semibold : .medium))
@@ -554,6 +555,8 @@ struct PhoneNavRail: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 14)
         .background {
+            // Exactly the floating player bar's material, so the two read as
+            // the same piece of glass.
             SurfaceRole.panel.background(palette,
                 shape: AnyShape(Capsule()), radius: 999, strong: true)
         }
@@ -571,50 +574,90 @@ struct PhoneNavBar: View {
     /// its old material until the next navigation changed `destination`.
     @ObservedObject private var appearance = AppearanceSettings.shared
 
+    @Namespace private var lens
+
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(RailDestination.allCases, id: \.self) { item in
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { destination = item }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 17, weight: .medium))
-                            .foregroundStyle(destination == item
-                                             ? palette.onPrimaryContainer : palette.onSurfaceVariant)
-                            .frame(width: 58, height: 32)
-                            .background {
-                                Capsule().fill(destination == item
-                                               ? palette.primaryContainer : .clear)
-                            }
-                        Text(item.title)
-                            .font(.label(10.5, destination == item ? .semibold : .medium))
-                            .foregroundStyle(destination == item
-                                             ? palette.onSurface : palette.onSurfaceVariant)
-                    }
-                    .frame(maxWidth: .infinity)
-                    // Same reason as the desktop rail: a plain button only
-                    // answers clicks on drawn pixels, so the title and the gap
-                    // under the icon were dead. This turns the whole column —
-                    // and the bar's vertical padding — into one target without
-                    // changing the bar's height (the padding moved in from the
-                    // HStack below).
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+        // Each tab carries its own little lens of glass, and the lens slides
+        // from one item to the next as the selection moves — the same trick
+        // Apple Music's tab bar and MeloX use.
+        Group {
+            if appearance.usesLiquid, #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 8) { barContent }
+            } else {
+                barContent
             }
         }
         .padding(.vertical, 6)
         .background {
-            // Same material *and* same outline family as the floating player
-            // pill: a capsule. At radius 30 the bar read as a solid slab,
-            // while the pill beside it reads as glass — the difference was
-            // the silhouette, not the frost.
+            // Exactly the floating player bar's material and shadow, so the
+            // two read as the same piece of glass.
             SurfaceRole.panel.background(palette,
                 shape: AnyShape(Capsule()), radius: 999, strong: true)
         }
     }
+
+    private var barContent: some View {
+        HStack(spacing: 4) {
+            ForEach(RailDestination.allCases, id: \.self) { item in
+                let selected = destination == item
+                Button {
+                    withAnimation(.bouncy(duration: 0.35)) { destination = item }
+                } label: {
+                    tabItem(item, selected: selected)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 10)
+    }
+
+    /// The glass sits *behind* the item's own content: applying it to the
+    /// label+icon view is what keeps the text crisp, which a separate capsule
+    /// behind the row did not.
+    @ViewBuilder
+    private func tabItem(_ item: RailDestination, selected: Bool) -> some View {
+        // The glass pill is a fixed 84pt wide so it reads as a button; the
+        // button itself still spans its full cell, so the gap beside the pill
+        // stays tappable.
+        let core = VStack(spacing: 4) {
+            Image(systemName: item.icon)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(selected
+                                 ? palette.onPrimaryContainer : palette.onSurfaceVariant)
+                .frame(width: 52, height: 30)
+            Text(item.title)
+                .font(.label(10.5, selected ? .semibold : .medium))
+                .foregroundStyle(selected
+                                 ? palette.onSurface : palette.onSurfaceVariant)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
+
+        Group {
+            if appearance.usesLiquid, #available(iOS 26.0, *) {
+                core
+                    .glassEffect(selected
+                                 ? .clear.tint(palette.primary.opacity(0.16)).interactive()
+                                 : .identity,
+                                 in: Capsule())
+                    .glassEffectID(item.title, in: lens)
+            } else {
+                core
+                    .background {
+                        if selected {
+                            Capsule().fill(appearance.usesGlass
+                                           ? palette.primary.opacity(0.22)
+                                           : palette.primaryContainer)
+                        }
+                    }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
 }
 
 // MARK: - Mini player
@@ -1120,11 +1163,26 @@ struct PhoneNowPlayingView: View {
         .padding(.horizontal, 18)
         .padding(.top, 6)
         .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(palette.surfaceContainer.opacity(onStage ? 0.42 : 0.86))
-                .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(Color.white.opacity(onStage ? 0.16 : 0.0), lineWidth: 0.8))
-                .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+            // The landscape transport card is a real glass pane in the liquid
+            // theme; the other themes keep the translucent solid slab.
+            if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, *) {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(.clear)
+                    // `.clear` (not `.regular`) is what actually lets the
+                    // artwork and lyrics show through; regular looked like a
+                    // pale opaque slab over the stage.
+                    .glassEffect(.clear.interactive(),
+                                 in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(Color.white.opacity(0.35), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
+            } else {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(palette.surfaceContainer.opacity(onStage ? 0.42 : 0.86))
+                    .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .stroke(Color.white.opacity(onStage ? 0.16 : 0.0), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+            }
         }
         .simultaneousGesture(TapGesture().onEnded { revealChrome() })
     }
@@ -1153,6 +1211,7 @@ struct PhoneNowPlayingView: View {
 
     /// Any of the floating panels — queue, equalizer, audio chain.
     private var popupOpen: Bool { showQueue || showEQ || showAudioChain }
+
 
     private func closePopup() {
         popupDrag = 0
@@ -1396,7 +1455,9 @@ struct PhoneNowPlayingView: View {
                 ? coverAccentOn
                 : (onStage ? Color.white.opacity(0.82) : palette.onSurfaceVariant))
             .frame(width: 66, height: 42)
-            .background(Capsule().fill(isOn ? coverAccent : chipFill))
+            .controlSurface(Capsule(),
+                            tint: isOn ? coverAccent : chipFill,
+                            tintOpacity: isOn ? 0.70 : 0.22)
         }
         .buttonStyle(.plain)
         .animation(.snappy(duration: 0.2), value: isOn)

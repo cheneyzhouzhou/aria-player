@@ -193,7 +193,7 @@ struct SettingsView: View {
     /// ideal size than the page — which pushed the frosted panel out to the
     /// screen edge and made the cards read wider than every other tab. Pinning
     /// the content to the available width fixes that. `nil` leaves the width
-    /// unconstrained, which is what Solid and Morandi have always used.
+    /// unconstrained, which is what Solid has always used.
     private func sleepCountdownText(_ seconds: TimeInterval) -> String {
         let total = Int(seconds.rounded())
         return String(format: "%d:%02d", total / 60, total % 60)
@@ -218,16 +218,35 @@ struct SettingsView: View {
                                 Button {
                                     lang.language = language
                                 } label: {
-                                    Text(language.displayName)
-                                        .font(.body(13, selected ? .semibold : .regular))
-                                        .foregroundStyle(selected ? p.onPrimaryContainer : p.onSurface)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 9)
-                                        .background {
-                                            Capsule().fill(selected
-                                                           ? p.primaryContainer
-                                                           : p.primary.opacity(0.14))
+                                    Group {
+                                        if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+                                            ZStack {
+                                                Capsule().fill(Color.white.opacity(0.02))
+                                                Text(language.displayName)
+                                                    .font(.body(13, selected ? .semibold : .regular))
+                                                    .foregroundStyle(selected ? p.onPrimaryContainer : p.onSurface)
+                                                    .frame(maxWidth: .infinity)
+                                                    .padding(.vertical, 9)
+                                            }
+                                            .glassEffect(selected
+                                                             ? .clear.tint(p.primary.opacity(0.35)).interactive()
+                                                             : .clear.tint(p.primary.opacity(0.12)).interactive(),
+                                                             in: Capsule())
+                                                .glassRim(Capsule())
+                                                .contentShape(Capsule())
+                                        } else {
+                                            Text(language.displayName)
+                                                .font(.body(13, selected ? .semibold : .regular))
+                                                .foregroundStyle(selected ? p.onPrimaryContainer : p.onSurface)
+                                                .frame(maxWidth: .infinity)
+                                                .padding(.vertical, 9)
+                                                .background {
+                                                    Capsule().fill(selected
+                                                                   ? p.primaryContainer
+                                                                   : p.primary.opacity(0.14))
+                                                }
                                         }
+                                    }
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -290,7 +309,7 @@ struct SettingsView: View {
                         row(L("Light / dark"))
                         modePicker
 
-                        if !appearance.usesMorandi {
+                        do {
                             row(L("Theme colour"), L("Tints the library. The player takes its colour from the artwork instead."))
                             HueBar(hue: $palettes.libraryHue, palette: p)
                                 .frame(height: 30)
@@ -321,9 +340,6 @@ struct SettingsView: View {
                                 }
                             }
                             swatches
-                        } else {
-                            row(L("Theme colour"), L("Pick one of the muted Morandi accents. The player still takes its colour from the artwork."))
-                            morandiSwatches
                         }
 
                         Toggle(isOn: $appearance.vinylRecords) {
@@ -398,12 +414,12 @@ struct SettingsView: View {
 
                         HStack(spacing: 10) {
                             Button(L("Add folder…")) { addFolder() }
-                                .buttonStyle(PillButtonStyle(kind: .tonal, palette: p))
+                                .buttonStyle(PillButtonStyle(kind: .tonal, palette: p, size: 13))
                                 .disabled(library.isScanning)
 
                             #if os(macOS)
                             Button(L("Add Apple Music Library")) { addMusicAppFolder() }
-                                .buttonStyle(PillButtonStyle(kind: .tonal, palette: p))
+                                .buttonStyle(PillButtonStyle(kind: .tonal, palette: p, size: 13))
                                 .disabled(library.isScanning)
                             #endif
 
@@ -602,7 +618,7 @@ struct SettingsView: View {
                             Button { player.refreshOutputDevices() } label: {
                                 Label(L("Refresh"), systemImage: "arrow.clockwise")
                             }
-                            .buttonStyle(PillButtonStyle(kind: .tonal, palette: p))
+                            .buttonStyle(PillButtonStyle(kind: .tonal, palette: p, size: 13))
                         }
                         .padding(.bottom, 2)
 
@@ -903,48 +919,26 @@ struct SettingsView: View {
 
     /// Two tap-to-select cards — the appearance module's theme switch.
     private var themePicker: some View {
-        // Text-only 2×2: four preview cards no longer fit on one row on a
-        // phone, and the mock artwork was crowding the labels out.
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible(), spacing: 12)],
-                  alignment: .leading, spacing: 12) {
-            ForEach(AppearanceTheme.offered) { theme in
-                ThemeOptionCard(theme: theme,
-                                isSelected: appearance.theme == theme,
-                                palette: p) {
-                    withAnimation(.easeInOut(duration: 0.3)) { appearance.set(theme) }
-                }
-            }
+        // Four choices: a Mac window is wide enough for one row, a phone is
+        // not, so the phone wraps them into a 2×2 grid.
+        Group {
+            #if os(macOS)
+            HStack(spacing: 12) { themeButtons }
+            #else
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12),
+                                GridItem(.flexible(), spacing: 12)],
+                      alignment: .leading, spacing: 12) { themeButtons }
+            #endif
         }
     }
 
-    /// Preset Morandi accents — twelve dusty hues in two rows: clay, rose,
-    /// oat, mustard, olive, sage on top; celadon, steel, blue, indigo, mauve
-    /// and violet below. The palette desaturates each one further.
-    private var morandiSwatches: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            morandiRow([0.02, 0.05, 0.09, 0.13, 0.20, 0.28])
-            morandiRow([0.42, 0.50, 0.58, 0.66, 0.78, 0.87])
-        }
-    }
-
-    private func morandiRow(_ hues: [Double]) -> some View {
-        HStack(spacing: 10) {
-            ForEach(hues, id: \.self) { hue in
-                Button {
-                    withAnimation(.easeInOut(duration: 0.4)) { appearance.morandiHue = hue }
-                } label: {
-                    Circle()
-                        .fill(Color(hue: hue, saturation: 0.30,
-                                    brightness: scheme == .dark ? 0.55 : 0.82))
-                        .frame(width: 26, height: 26)
-                        .overlay {
-                            Circle().strokeBorder(
-                                p.onSurface.opacity(abs(appearance.morandiHue - hue) < 0.01 ? 0.9 : 0),
-                                lineWidth: 2.5)
-                        }
-                }
-                .buttonStyle(.plain)
+    @ViewBuilder
+    private var themeButtons: some View {
+        ForEach(AppearanceTheme.offered) { theme in
+            ThemeOptionCard(theme: theme,
+                            isSelected: appearance.theme == theme,
+                            palette: p) {
+                withAnimation(.easeInOut(duration: 0.3)) { appearance.set(theme) }
             }
         }
     }
@@ -961,20 +955,39 @@ struct SettingsView: View {
                 Button {
                     withAnimation(.easeInOut(duration: 0.3)) { appearance.setMode(mode) }
                 } label: {
-                    Text(mode.title)
-                        .font(.body(12.5, selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? p.onSurface : p.onSurfaceVariant)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 7)
-                        .background {
-                            Capsule().fill(selected
-                                           ? p.primary.opacity(0.22)
-                                           : p.primary.opacity(0.14))
+                    Group {
+                        if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+                            ZStack {
+                                Capsule().fill(Color.white.opacity(0.02))
+                                Text(mode.title)
+                                    .font(.body(12.5, selected ? .semibold : .regular))
+                                    .foregroundStyle(selected ? p.onSurface : p.onSurfaceVariant)
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 7)
+                            }
+                            .glassEffect(selected
+                                             ? .clear.tint(p.primary.opacity(0.30)).interactive()
+                                             : .clear.tint(p.primary.opacity(0.12)).interactive(),
+                                             in: Capsule())
+                                .glassRim(Capsule())
+                                .contentShape(Capsule())
+                        } else {
+                            Text(mode.title)
+                                .font(.body(12.5, selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? p.onSurface : p.onSurfaceVariant)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 7)
+                                .background {
+                                    Capsule().fill(selected
+                                                   ? p.primary.opacity(0.22)
+                                                   : p.primary.opacity(0.14))
+                                }
+                                .overlay {
+                                    Capsule().stroke(selected ? p.primary : p.outline.opacity(0.3),
+                                                     lineWidth: selected ? 1.5 : 1)
+                                }
                         }
-                        .overlay {
-                            Capsule().stroke(selected ? p.primary : p.outline.opacity(0.3),
-                                             lineWidth: selected ? 1.5 : 1)
-                        }
+                    }
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -993,29 +1006,52 @@ struct SettingsView: View {
 
         var body: some View {
             Button(action: action) {
-                Text(theme.title)
-                    .font(.body(13.5, .medium))
-                    .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurface)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 13)
-                    .background {
-                        Capsule().fill(isSelected ? palette.primaryContainer
-                                                  : palette.primary.opacity(0.14))
-                    }
-                    .overlay {
-                        Capsule().strokeBorder(
-                            isSelected ? palette.primary.opacity(0.55)
-                                       : palette.primary.opacity(0.30),
-                            lineWidth: 1)
-                    }
-                    .overlay(alignment: .trailing) {
-                        if isSelected {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(palette.onPrimaryContainer)
-                                .padding(.trailing, 14)
+                Group {
+                    if AppearanceSettings.shared.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
+                        // A 2% fill gives the capsule a real hit area on
+                        // macOS; clear glass alone only answers clicks on the
+                        // glyphs themselves.
+                        ZStack {
+                            Capsule().fill(Color.white.opacity(0.02))
+                            Text(theme.title)
+                                .font(.body(13.5, .medium))
+                                .foregroundStyle(isSelected ? palette.onPrimaryContainer
+                                                            : palette.onSurface)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 13)
                         }
+                        .glassEffect(isSelected
+                                     ? .clear.tint(palette.primary.opacity(0.30)).interactive()
+                                     : .clear.tint(palette.primary.opacity(0.12)).interactive(),
+                                     in: Capsule())
+                        .glassRim(Capsule())
+                        .contentShape(Capsule())
+                    } else {
+                        Text(theme.title)
+                            .font(.body(13.5, .medium))
+                            .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurface)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background {
+                                Capsule().fill(isSelected ? palette.primaryContainer
+                                                          : palette.primary.opacity(0.14))
+                            }
+                            .overlay {
+                                Capsule().strokeBorder(
+                                    isSelected ? palette.primary.opacity(0.55)
+                                               : palette.primary.opacity(0.30),
+                                    lineWidth: 1)
+                            }
                     }
+                }
+                .overlay(alignment: .trailing) {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(palette.onPrimaryContainer)
+                            .padding(.trailing, 14)
+                    }
+                }
             }
             .buttonStyle(.plain)
             .animation(.snappy(duration: 0.18), value: isSelected)
