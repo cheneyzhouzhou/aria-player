@@ -182,7 +182,7 @@ struct PhoneRootView: View {
         .animation(.easeInOut(duration: 0.45), value: active)
         .onChange(of: destination) { _, _ in nav.reset() }
         .onChange(of: tab) { _, _ in nav.reset() }
-        .onChange(of: scenePhase) { _, phase in
+                .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 needsRescanOnReturn = true
             } else if phase == .active, needsRescanOnReturn {
@@ -584,10 +584,7 @@ struct PhoneNavRail: View {
                              in: Capsule())
                 .glassEffectID(item.title, in: lens)
         } else if selected {
-            core.frostedControl(Capsule(),
-                                tint: appearance.usesGlass
-                                    ? palette.primary.opacity(0.22)
-                                    : palette.primaryContainer)
+            core.frostedControl(Capsule(), tint: palette.primaryContainer)
         } else {
             core
         }
@@ -674,10 +671,7 @@ struct PhoneNavBar: View {
                                  in: Capsule())
                     .glassEffectID(item.title, in: lens)
             } else if selected {
-                core.frostedControl(Capsule(),
-                                    tint: appearance.usesGlass
-                                        ? palette.primary.opacity(0.22)
-                                        : palette.primaryContainer)
+                core.frostedControl(Capsule(), tint: palette.primaryContainer)
             } else {
                 core
             }

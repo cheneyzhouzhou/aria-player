@@ -154,9 +154,17 @@ struct FilterChip: View {
                 .glassRim(Capsule())
                 .contentShape(Capsule())
         } else if AppearanceSettings.shared.usesGlass {
-            label.frostedControl(Capsule(),
-                                 tint: isSelected ? palette.primary.opacity(0.26)
-                                                  : (tint ?? palette.surfaceContainer))
+            // A 26% wash was indistinguishable from the unselected chip on a
+            // frosted white bar; the container colour reads as "selected".
+            label
+                .frostedControl(Capsule(),
+                                tint: isSelected ? palette.primaryContainer
+                                                 : (tint ?? palette.surfaceContainer))
+                .overlay {
+                    if isSelected {
+                        Capsule().strokeBorder(palette.primary.opacity(0.45), lineWidth: 1)
+                    }
+                }
         } else {
             label
                 .background {
