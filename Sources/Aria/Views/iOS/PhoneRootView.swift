@@ -583,15 +583,13 @@ struct PhoneNavRail: View {
                              : .identity,
                              in: Capsule())
                 .glassEffectID(item.title, in: lens)
+        } else if selected {
+            core.frostedControl(Capsule(),
+                                tint: appearance.usesGlass
+                                    ? palette.primary.opacity(0.22)
+                                    : palette.primaryContainer)
         } else {
             core
-                .background {
-                    if selected {
-                        Capsule().fill(appearance.usesGlass
-                                       ? palette.primary.opacity(0.22)
-                                       : palette.primaryContainer)
-                    }
-                }
         }
     }
 }
@@ -675,15 +673,13 @@ struct PhoneNavBar: View {
                                  : .identity,
                                  in: Capsule())
                     .glassEffectID(item.title, in: lens)
+            } else if selected {
+                core.frostedControl(Capsule(),
+                                    tint: appearance.usesGlass
+                                        ? palette.primary.opacity(0.22)
+                                        : palette.primaryContainer)
             } else {
                 core
-                    .background {
-                        if selected {
-                            Capsule().fill(appearance.usesGlass
-                                           ? palette.primary.opacity(0.22)
-                                           : palette.primaryContainer)
-                        }
-                    }
             }
         }
         .frame(maxWidth: .infinity)

@@ -297,7 +297,7 @@ struct LiquidGlassSurface<S: Shape>: View {
             .overlay {
                 // Light: take the glare off. Dark: lift the panel a touch so
                 // it separates from the near-black field.
-                shape.fill(scheme == .light ? Color.black.opacity(0.045)
+                shape.fill(scheme == .light ? Color.black.opacity(0.10)
                                             : Color.white.opacity(0.035))
                     .allowsHitTesting(false)
             }
@@ -738,6 +738,7 @@ struct BarGlass<S: Shape>: View {
     let tint: Color
 
     @ObservedObject private var appearance = AppearanceSettings.shared
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         if appearance.usesLiquid, #available(iOS 26.0, macOS 26.0, *) {
@@ -745,7 +746,12 @@ struct BarGlass<S: Shape>: View {
                 .fill(.clear)
                 .glassEffect(.regular.tint(tint.opacity(0.12)).interactive(), in: shape)
                 .overlay {
-                    shape.stroke(Color.white.opacity(0.30), lineWidth: 1)
+                    if scheme == .light {
+                        shape.fill(Color.black.opacity(0.06)).allowsHitTesting(false)
+                    }
+                }
+                .overlay {
+                    shape.stroke(Color.white.opacity(scheme == .light ? 0.18 : 0.30), lineWidth: 1)
                 }
         } else if appearance.usesGlass {
             GlassSurface(shape: shape, tint: tint, border: .clear,
@@ -764,8 +770,8 @@ private struct GlassRim<S: Shape>: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let top = scheme == .dark ? 0.55 : 0.28
-        let bottom = scheme == .dark ? 0.12 : 0.05
+        let top = scheme == .dark ? 0.55 : 0.18
+        let bottom = scheme == .dark ? 0.12 : 0.03
         content.overlay {
             shape.stroke(
                 LinearGradient(colors: [.white.opacity(top), .white.opacity(bottom)],
@@ -781,5 +787,22 @@ extension View {
     /// page; this edge is what makes the button read as a piece of glass.
     func glassRim<S: Shape>(_ shape: S) -> some View {
         modifier(GlassRim(shape: shape))
+    }
+}
+
+
+extension View {
+    /// Frosted-glass backing for controls in the frosted theme, real liquid
+    /// glass in the liquid theme, plain fill in the solid one.
+    @ViewBuilder
+    func frostedControl<S: Shape>(_ shape: S, tint: Color, strong: Bool = false) -> some View {
+        if AppearanceSettings.shared.usesGlass {
+            background {
+                GlassSurface(shape: shape, tint: tint, border: .clear,
+                             radius: 999, strong: strong)
+            }
+        } else {
+            background { shape.fill(tint) }
+        }
     }
 }

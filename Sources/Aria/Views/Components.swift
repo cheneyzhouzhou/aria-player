@@ -29,6 +29,8 @@ struct PillButtonStyle: ButtonStyle {
                     .glassEffect(.clear.tint(glassTint).interactive(), in: Capsule())
                     .glassRim(Capsule())
                     .contentShape(Capsule())
+            } else if AppearanceSettings.shared.usesGlass {
+                label.frostedControl(Capsule(), tint: glassTint)
             } else {
                 label
                     .background(background)
@@ -99,8 +101,9 @@ struct IconButton: View {
                         .font(.system(size: glyph, weight: .semibold))
                         .foregroundStyle(foreground)
                         .frame(width: size, height: size)
-                        .background(fill)
-                        .clipShape(RoundedRectangle(cornerRadius: radius ?? size / 2, style: .continuous))
+                        .frostedControl(RoundedRectangle(cornerRadius: radius ?? size / 2,
+                                                         style: .continuous),
+                                        tint: fill)
                 }
             }
         }
@@ -150,6 +153,10 @@ struct FilterChip: View {
                              in: Capsule())
                 .glassRim(Capsule())
                 .contentShape(Capsule())
+        } else if AppearanceSettings.shared.usesGlass {
+            label.frostedControl(Capsule(),
+                                 tint: isSelected ? palette.primary.opacity(0.26)
+                                                  : (tint ?? palette.surfaceContainer))
         } else {
             label
                 .background {
@@ -214,6 +221,13 @@ struct RailItem: View {
                              : .identity,
                              in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        } else if AppearanceSettings.shared.usesGlass {
+            if isSelected {
+                content.frostedControl(RoundedRectangle(cornerRadius: 14, style: .continuous),
+                                       tint: palette.primary.opacity(0.26))
+            } else {
+                content
+            }
         } else {
             content
                 .background {

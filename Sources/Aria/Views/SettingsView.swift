@@ -240,11 +240,9 @@ struct SettingsView: View {
                                                 .foregroundStyle(selected ? p.onPrimaryContainer : p.onSurface)
                                                 .frame(maxWidth: .infinity)
                                                 .padding(.vertical, 9)
-                                                .background {
-                                                    Capsule().fill(selected
-                                                                   ? p.primaryContainer
-                                                                   : p.primary.opacity(0.14))
-                                                }
+                                                .frostedControl(Capsule(),
+                                                                tint: selected ? p.primaryContainer
+                                                                               : p.primary.opacity(0.14))
                                         }
                                     }
                                 }
@@ -977,11 +975,9 @@ struct SettingsView: View {
                                 .foregroundStyle(selected ? p.onSurface : p.onSurfaceVariant)
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 7)
-                                .background {
-                                    Capsule().fill(selected
-                                                   ? p.primary.opacity(0.22)
-                                                   : p.primary.opacity(0.14))
-                                }
+                                .frostedControl(Capsule(),
+                                                tint: selected ? p.primary.opacity(0.22)
+                                                               : p.primary.opacity(0.14))
                                 .overlay {
                                     Capsule().stroke(selected ? p.primary : p.outline.opacity(0.3),
                                                      lineWidth: selected ? 1.5 : 1)
@@ -1032,10 +1028,9 @@ struct SettingsView: View {
                             .foregroundStyle(isSelected ? palette.onPrimaryContainer : palette.onSurface)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
-                            .background {
-                                Capsule().fill(isSelected ? palette.primaryContainer
-                                                          : palette.primary.opacity(0.14))
-                            }
+                            .frostedControl(Capsule(),
+                                            tint: isSelected ? palette.primaryContainer
+                                                             : palette.primary.opacity(0.14))
                             .overlay {
                                 Capsule().strokeBorder(
                                     isSelected ? palette.primary.opacity(0.55)
