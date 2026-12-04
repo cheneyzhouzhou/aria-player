@@ -522,34 +522,14 @@ struct PhoneNavRail: View {
     @Binding var destination: RailDestination
     let palette: M3Palette
     @ObservedObject private var appearance = AppearanceSettings.shared
+    @Namespace private var lens
 
     var body: some View {
-        VStack(spacing: 12) {
-            ForEach(RailDestination.allCases, id: \.self) { item in
-                Button {
-                    withAnimation(.snappy(duration: 0.25)) { destination = item }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 19, weight: .medium))
-                            .foregroundStyle(destination == item
-                                             ? palette.onPrimaryContainer : palette.onSurfaceVariant)
-                            .frame(width: 52, height: 44)
-                            .background {
-                                Capsule().fill(destination == item
-                                               ? palette.primary.opacity(appearance.usesLiquid ? 0.26 : 1)
-                                               : .clear)
-                            }
-                        Text(item.title)
-                            .font(.label(9.5, destination == item ? .semibold : .medium))
-                            .foregroundStyle(destination == item
-                                             ? palette.onSurface : palette.onSurfaceVariant)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+        Group {
+            if appearance.usesLiquid, #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 10) { railContent }
+            } else {
+                railContent
             }
         }
         .padding(.horizontal, 6)
@@ -561,6 +541,58 @@ struct PhoneNavRail: View {
                 shape: AnyShape(Capsule()), radius: 999, strong: true)
         }
         .padding(.leading, 6)
+    }
+
+    private var railContent: some View {
+        VStack(spacing: 12) {
+            ForEach(RailDestination.allCases, id: \.self) { item in
+                let selected = destination == item
+                Button {
+                    withAnimation(.bouncy(duration: 0.35)) { destination = item }
+                } label: {
+                    railItem(item, selected: selected)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// Same lens treatment as the bottom bar: icon *and* label inside one
+    /// piece of glass, so the landscape rail is not a flat tinted pill.
+    @ViewBuilder
+    private func railItem(_ item: RailDestination, selected: Bool) -> some View {
+        let core = VStack(spacing: 3) {
+            Image(systemName: item.icon)
+                .font(.system(size: 19, weight: .medium))
+                .foregroundStyle(selected
+                                 ? palette.onPrimaryContainer : palette.onSurfaceVariant)
+                .frame(width: 48, height: 38)
+            Text(item.title)
+                .font(.label(9.5, selected ? .semibold : .medium))
+                .foregroundStyle(selected
+                                 ? palette.onSurface : palette.onSurfaceVariant)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .contentShape(Capsule())
+
+        if appearance.usesLiquid, #available(iOS 26.0, *) {
+            core
+                .glassEffect(selected
+                             ? .clear.tint(palette.primary.opacity(0.16)).interactive()
+                             : .identity,
+                             in: Capsule())
+                .glassEffectID(item.title, in: lens)
+        } else {
+            core
+                .background {
+                    if selected {
+                        Capsule().fill(appearance.usesGlass
+                                       ? palette.primary.opacity(0.22)
+                                       : palette.primaryContainer)
+                    }
+                }
+        }
     }
 }
 
